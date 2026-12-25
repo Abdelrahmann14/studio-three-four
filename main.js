@@ -34,35 +34,61 @@ const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.crea
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(max-width: 820px)');
 
-/* Opening: scroll drives --p from 0 (one 3:4 frame) to 1 (three screens) */
-const open = $('.open'), stage = $('.stage'), bar = $('.bar'), reels = $$('.stage video'), pause = $('.pause');
-let paused = calm, inView = true;
-const syncReels = () => reels.forEach(v => {
-  const want = !paused && inView && !document.hidden && !(small.matches && v.closest('.side'));
-  if (want) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause();
-});
-const label = () => { pause.textContent = paused ? 'Play film' : 'Pause film'; pause.setAttribute('aria-pressed', paused); };
-pause.onclick = () => { paused = !paused; label(); syncReels(); };
-new IntersectionObserver(([e]) => { inView = e.isIntersecting; syncReels(); }).observe(stage);
-document.addEventListener('visibilitychange', syncReels);
-small.addEventListener('change', syncReels);
-label();
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ramp = (x, a, b) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+/* Opening: --k is the key light (0 silhouette, 1 fully lit), --out is the walk away from her */
+const lights = $('.lights'), stage = $('.set'), bar = $('.bar');
+const paused = calm; // still used by the film previews below
+function keyLight() {
+  if (calm) { stage.style.setProperty('--k', 1); return; }
+  const p = clamp(scrollY / Math.max(1, lights.offsetHeight - innerHeight));
+  if (scrollY > lights.offsetHeight) return;
+  stage.style.setProperty('--k', ramp(p, .02, .52).toFixed(4));
+  stage.style.setProperty('--out', ramp(p, .5, 1).toFixed(4));
+}
+if (matchMedia('(hover: hover)').matches && !calm) stage.addEventListener('pointermove', e => stage.style.setProperty('--mx', (e.clientX / innerWidth - .5).toFixed(3)));
+
+/* Statement: the line lights up letter by letter. Screen readers get the plain sentence. */
+const say = $('.say-big'), letters = [];
+if (!calm) {
+  const plain = el('span', { className: 'sr', textContent: say.textContent });
+  const shown = el('span', { ariaHidden: 'true' });
+  [...say.childNodes].forEach(n => {
+    const box = n.nodeType === 1 ? el(n.tagName) : shown;
+    n.textContent.split(/( )/).forEach(w => {
+      if (w === ' ') { box.append(' '); return; }
+      if (!w) return;
+      const word = el('span', { className: 'word' });
+      [...w].forEach(c => { const l = el('span', { textContent: c }); letters.push(l); word.append(l); });
+      box.append(word);
+    });
+    if (box !== shown) shown.append(box);
+  });
+  say.replaceChildren(plain, shown);
+}
+let read = -1;
+function readLine() {
+  if (!letters.length) return;
+  const r = say.getBoundingClientRect(), p = clamp((innerHeight * .86 - r.top) / (innerHeight * .5 + r.height * .6));
+  const at = p * (letters.length + 9);
+  if (Math.abs(at - read) < .05) return;
+  read = at;
+  letters.forEach((l, i) => { l.style.opacity = (.13 + .87 * clamp((at - i) / 9)).toFixed(2); });
+}
 
 const toned = $$('[data-tone]').filter(n => n !== bar);
 let queued = false;
 function onScroll() {
   queued = false;
-  const room = open.offsetHeight - innerHeight;
-  const raw = room > 0 ? Math.min(1, Math.max(0, scrollY / (room * .8))) : 0;
-  const p = raw * raw * (3 - 2 * raw);
-  stage.style.setProperty('--p', p.toFixed(4));
-  stage.classList.toggle('is-open', p > .2);
+  keyLight(); readLine(); walk();
   bar.classList.toggle('is-past', scrollY > innerHeight * .5);
   growBean();
   const under = toned.findLast(n => { const r = n.getBoundingClientRect(); return r.top <= 34 && r.bottom > 34; });
   if (under) {
-    bar.dataset.tone = under === invent && !invent.classList.contains('is-full') ? 'light' : under.dataset.tone;
-    bar.style.background = under === open ? 'none' : getComputedStyle(under).backgroundColor;
+    const early = (under === invent && !invent.classList.contains('is-full')) || (under === room && !room.classList.contains('is-open'));
+    bar.dataset.tone = early ? 'light' : under.dataset.tone;
+    bar.style.background = under === lights || under === room ? 'none' : getComputedStyle(under).backgroundColor;
   }
   rollCredits();
 }
@@ -111,6 +137,25 @@ names.forEach(n => {
   n.onpointerenter = e => { if (e.pointerType === 'mouse') { held = n; rollCredits(); } };
   n.onpointerleave = () => { held = null; };
 });
+
+/* The set: scrolling walks from stop to stop. 0 is the doorway, then one stop per project, then the screens.
+   While it is closed it shows through a 3:4 frame, the studio's own proportions. */
+const room = $('.room'), ui = $('.room-ui'), STOPS = PROJECTS.length + 1;
+let set3d = null, stopNow = -1;
+const stride = () => (room.offsetHeight - innerHeight) / STOPS;
+const goTo = i => scrollTo({ top: room.offsetTop + stride() * i, behavior: 'smooth' });
+function walk() {
+  if (!set3d) return;
+  const r = room.getBoundingClientRect(), at = clamp(-r.top / stride(), 0, STOPS);
+  room.style.setProperty('--o', ramp(at, 0, .5).toFixed(4));
+  room.classList.toggle('is-open', at > .44);
+  set3d.walk(at);
+  const near = Math.round(at), s = near && Math.abs(at - near) > .4 ? -2 : near; // no label while walking between two stops
+  if (s === stopNow) return;
+  stopNow = s;
+  $$('.stop', ui).forEach((n, i) => n.classList.toggle('on', i === s));
+  $$('.room-nav button').forEach((b, i) => b.setAttribute('aria-current', i + 1 === s));
+}
 
 const ask = () => { if (!queued) { queued = true; requestAnimationFrame(onScroll); } };
 addEventListener('scroll', ask, { passive: true });
@@ -204,8 +249,8 @@ view.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
   if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
 });
-const hide = () => morph(strip.children[at], () => view.close(), () => $('.card-pic', from));
-$('.view-x').onclick = hide;
+const hide = () => morph(strip.children[at], () => view.close(), () => from && $('.card-pic', from));
+$('.view-x', view).onclick = hide;
 view.addEventListener('cancel', e => { e.preventDefault(); hide(); });
 view.addEventListener('close', () => { strip.replaceChildren(); document.documentElement.style.overflow = ''; from?.focus({ preventScroll: true }); });
 
@@ -252,6 +297,69 @@ peek.addEventListener('ended', () => {
   pick((chosen + 1) % EPISODES.length, false); tour();
 });
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (!seen) left = EPISODES.length; tour(); }, { threshold: .6 }).observe(player);
+
+/* Full-screen film, opened from a screen on the set */
+const cinema = $('.cinema'), reel = $('.cinema video');
+let showing = 0;
+function roll(i) {
+  showing = i;
+  $('#cinema-title').textContent = EPISODES[i].t; $('.cap span').textContent = EPISODES[i].s;
+  reel.poster = `video/ep${i}.webp`; reel.src = `video/ep${i}.mp4`;
+  if (!cinema.open) { cinema.showModal(); document.documentElement.style.overflow = 'hidden'; }
+  reel.play().catch(() => {});
+}
+reel.addEventListener('ended', () => { if (showing < EPISODES.length - 1) roll(showing + 1); });
+$('.view-x', cinema).onclick = () => cinema.close();
+cinema.addEventListener('close', () => { reel.pause(); reel.removeAttribute('src'); reel.load(); document.documentElement.style.overflow = ''; pull(); });
+
+/* Build the set only where it can run well; otherwise the plain grid and player stay */
+function buildUi() {
+  const stop = (cls, ...kids) => el('div', { className: `stop ${cls}` }, ...kids);
+  ui.append(stop('stop-door', el('h2', { textContent: 'Selected work' })));
+  PROJECTS.forEach((p, i) => ui.append(stop(i % 2 ? 'stop-l' : 'stop-r',
+    el('h3', { textContent: p.title }), el('p', { textContent: p.line }),
+    el('button', { className: 'btn', type: 'button', textContent: 'See the project', onclick: () => openProject(i) }))));
+  const text = $('.films-text'), list = el('ul', { className: 'eps' });
+  EPISODES.forEach((e, i) => list.append(el('li', {}, el('button', { type: 'button', onclick: () => openFilm(i), onpointerenter: () => set3d.point(i), onpointerleave: () => set3d.point(-1), onfocus: () => set3d.point(i), onblur: () => set3d.point(-1) }, e.t, el('small', { textContent: e.d })))));
+  ui.append(stop('stop-films', $('h2', text).cloneNode(true), $('p', text).cloneNode(true), list));
+  [...PROJECTS.map(p => p.title), 'Films'].forEach((t, i) => $('.room-nav').append(el('button', { type: 'button', onclick: () => goTo(i + 1) }, el('span', { textContent: t }))));
+}
+const push = (n, then) => { room.classList.add('is-diving'); set3d.dive(n, then); };
+const pull = () => { room.classList.remove('is-diving'); set3d?.back(); };
+const openProject = i => push(i, () => { view.classList.add('is-cut'); show(PROJECTS[i], null); });
+const openFilm = i => push(PROJECTS.length + i, () => roll(i));
+view.addEventListener('close', pull);
+async function build() {
+  if (calm || !document.createElement('canvas').getContext('webgl2')) return;
+  try {
+    const { createSet } = await import('./room.js');
+    set3d = await createSet({ canvas: $('.room canvas'), projects: PROJECTS, episodes: EPISODES, small: small.matches, onProject: openProject, onFilm: openFilm });
+  } catch (err) { console.warn('The 3D set could not start, showing the plain version.', err); set3d = null; return; }
+  buildUi();
+  const work = $('.work'), films = $('.films');
+  work.hidden = films.hidden = true; work.removeAttribute('id'); films.removeAttribute('id');
+  room.hidden = false; room.id = 'work';
+  room.append(el('span', { id: 'films', className: 'films-mark' }));
+  if (location.hash === '#work' || location.hash === '#films') $(location.hash).scrollIntoView();
+  ask();
+}
+build();
+
+/* Brief: there is no inbox yet, so it goes to the clipboard, ready to paste on Instagram */
+const brief = $('.brief'), what = $('#b-what');
+what.addEventListener('input', () => { what.style.height = 'auto'; what.style.height = what.scrollHeight + 'px'; });
+brief.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(brief), rows = [['Name', 'name'], ['City', 'city'], ['Shoot date', 'date']].filter(([, k]) => f.get(k).trim()).map(([l, k]) => `${l}: ${f.get(k).trim()}`);
+  const said = $('[role=status]', brief);
+  try { await navigator.clipboard.writeText([f.get('what').trim(), ...rows].join('\n')); said.textContent = 'Copied. Open Instagram and paste it in a message.'; }
+  catch { said.textContent = 'Your browser blocked copying. Select the text above and copy it.'; }
+});
+
+/* Lights off: the glow follows the pointer, or the scroll on a phone */
+const off = $('.off');
+off.addEventListener('pointermove', e => { const r = off.getBoundingClientRect(); off.style.setProperty('--lx', e.clientX - r.left + 'px'); off.style.setProperty('--ly', e.clientY - r.top + 'px'); });
+if (!matchMedia('(hover: hover)').matches) addEventListener('scroll', () => { const r = off.getBoundingClientRect(); if (r.top < innerHeight) off.style.setProperty('--lx', clamp((innerHeight - r.top) / r.height) * 50 + '%'); }, { passive: true });
 
 /* Local time in both cities */
 const tick = () => $$('time').forEach(t => { t.textContent = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: t.dataset.tz }).format(); });
