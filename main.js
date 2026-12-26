@@ -382,7 +382,7 @@ const pull = () => { room.classList.remove('is-diving'); set3d?.back(); };
 const openFilm = i => push(i, () => roll(i));
 async function buildScreens() {
   try {
-    const { createScreens } = await import('./screens.js');
+    const { createScreens } = await import('./screens.js?v=6');
     set3d = await createScreens({ canvas: $('canvas', room), small: small.matches, onFilm: openFilm });
   } catch (err) { console.warn('The screens could not start, showing the plain player.', err); set3d = null; return; }
   const text = $('.films-text'), list = el('ul', { className: 'eps' });
