@@ -6,18 +6,18 @@ const SERIES = [
 ];
 
 const PROJECTS = [
-  { id: 'cartier', n: 5, ratio: '4/5', title: 'Cartier', line: 'ELLE Arabia, November 2026', film: 'video/cartier',
+  { id: 'cartier', n: 5, r: .8, title: 'Cartier', line: 'ELLE Arabia, November 2026', film: 'video/cartier',
     alt: 'Cartier bag editorial for ELLE Arabia',
     credits: [['Creative direction', 'Omar Kamali'], ['Photography', 'Ben Cope'], ['Videography', 'Bassem El Dabour'], ['Featuring', 'Baran Ghiasvand'], ['Styling', 'Polina Shabelnikova'], ['Hair and make-up', 'Safiyah Cassim'], ['Group editor', 'Valia Taha'], ['Production, ELLE', 'Ahd Sakr'], ['Location', 'Heaf, Marsa Al Arab']] },
-  { id: 'timaran', n: 3, title: 'Timaran', line: 'Fashion, August 2026', alt: 'Tailored looks for Timaran', credits: [] },
-  { id: 'theatrical', n: 3, title: 'Theatrical', line: 'Blunt, structured, unapologetic', alt: 'Polka dot blazer, red tights and a black bob on white',
+  { id: 'timaran', n: 3, r: .773, title: 'Timaran', line: 'Fashion, August 2026', alt: 'Tailored looks for Timaran', credits: [] },
+  { id: 'theatrical', n: 3, r: .806, title: 'Theatrical', line: 'Blunt, structured, unapologetic', alt: 'Polka dot blazer, red tights and a black bob on white',
     credits: [...SERIES, ['Set design', 'Omar Kamali, Omar Hatem'], ['Model', 'Sveta'], ['Blazer', 'Fay Ezzat via L’atelier']] },
-  { id: 'nana', n: 5, title: 'Remember Nana?', line: 'Editorial, October 2026', alt: 'A red-haired scientist in cream tailoring in a white laboratory', credits: [] },
-  { id: 'rooted', n: 3, title: 'Deeply rooted', line: 'Editorial, June 2026', alt: 'Black croc-effect leather against a dark wood wall',
+  { id: 'nana', n: 5, r: .758, title: 'Remember Nana?', line: 'Editorial, October 2026', alt: 'A red-haired scientist in cream tailoring in a white laboratory', credits: [] },
+  { id: 'rooted', n: 3, r: .766, title: 'Deeply rooted', line: 'Editorial, June 2026', alt: 'Black croc-effect leather against a dark wood wall',
     credits: [...SERIES, ['Set design', 'Omar Kamali, Omar Hatem'], ['Model', 'Mos, Jeel Mgmt'], ['Outfit', 'Fay Ezzat via L’atelier']] },
-  { id: 'precision', n: 2, title: 'Precision and contradiction', line: 'Editorial, May 2026', alt: 'Red dress, wet hair and a chrome sphere under cold light',
+  { id: 'precision', n: 2, r: .768, title: 'Precision and contradiction', line: 'Editorial, May 2026', alt: 'Red dress, wet hair and a chrome sphere under cold light',
     credits: [['Wearing', 'Magda Butrym via That Concept Store']] },
-  { id: 'familiar', n: 3, title: 'Unexpectedly familiar', line: 'Editorial, May 2026', alt: 'Sculptural black tailoring and a banana crown on yellow', credits: [] },
+  { id: 'familiar', n: 3, r: .5625, title: 'Unexpectedly familiar', line: 'Editorial, May 2026', alt: 'Sculptural black tailoring and a banana crown on yellow', credits: [] },
 ];
 
 const EPISODES = [
@@ -81,14 +81,14 @@ const toned = $$('[data-tone]').filter(n => n !== bar);
 let queued = false;
 function onScroll() {
   queued = false;
-  keyLight(); readLine(); turn(); walk();
+  keyLight(); readLine(); moveWork(); walk();
   bar.classList.toggle('is-past', scrollY > innerHeight * .5);
   growBean();
   const under = toned.findLast(n => { const r = n.getBoundingClientRect(); return r.top <= 34 && r.bottom > 34; });
   if (under) {
     const early = (under === invent && !invent.classList.contains('is-full')) || (under === room && !room.classList.contains('is-open'));
     bar.dataset.tone = early ? 'light' : under.dataset.tone;
-    bar.style.background = under === lights || under === room || under === stairs ? 'none' : getComputedStyle(under).backgroundColor;
+    bar.style.background = under === lights || under === room ? 'none' : getComputedStyle(under).backgroundColor;
   }
   rollCredits();
 }
@@ -138,24 +138,7 @@ names.forEach(n => {
   n.onpointerleave = () => { held = null; };
 });
 
-/* The staircase: scrolling turns it one photo at a time, and the name of the project in front lights up */
-const PHOTOS = PROJECTS.flatMap((p, k) => Array.from({ length: p.n }, (_, i) => ({ k, i, src: `img/${p.id}-${i + 1}-720.webp`, full: `img/${p.id}-${i + 1}-1500.webp` })));
-const FIRST = PROJECTS.map((_, k) => PHOTOS.findIndex(f => f.k === k));
-const stairs = $('.stairs');
-let spin = null, front = -1;
-const perPhoto = () => (stairs.offsetHeight - innerHeight) / (PHOTOS.length - 1);
-const goPhoto = (i, behavior = 'smooth') => scrollTo({ top: stairs.offsetTop + perPhoto() * i, behavior });
-function turn() {
-  if (!spin) return;
-  const at = -stairs.getBoundingClientRect().top / perPhoto();
-  if (at < -12 || at > PHOTOS.length + 12) return;
-  spin.turn(at);
-  const k = PHOTOS[clamp(Math.round(at), 0, PHOTOS.length - 1)].k;
-  if (k === front) return;
-  front = k;
-  $$('.names li').forEach((n, i) => n.classList.toggle('on', i === k));
-  $$('.ticks button').forEach((n, i) => n.setAttribute('aria-current', i === k));
-}
+let moveWork = () => {}; // set by the look of the work section, see below
 
 /* The screening room: it shows through a 3:4 frame, the studio's own proportions, until you walk in */
 const room = $('.room'), ui = $('.room-ui');
@@ -177,29 +160,90 @@ addEventListener('scroll', ask, { passive: true });
 addEventListener('resize', ask);
 onScroll();
 
-/* Work grid: hovering a frame cuts through the project */
+/* Work. Three looks to choose from while the studio decides: ?work=1 (default), 2 or 3 in the address.
+   Once one is picked, delete the other two here and in style.css. */
 const src = (p, i, w) => `img/${p.id}-${i}-${w}.webp`;
-PROJECTS.forEach((p, k) => {
-  const pic = el('div', { className: 'card-pic' });
-  const main = el('img', { className: 'on', alt: p.alt, loading: 'lazy', sizes: '(max-width:820px) 100vw, 50vw', srcset: `${src(p, 1, 720)} 720w, ${src(p, 1, 1500)} 1500w`, src: src(p, 1, 720) });
-  pic.append(main);
-  const card = el('button', { className: `card c${k + 1}`, type: 'button' }, pic, el('h3', {}, el('span', { textContent: p.title })), el('p', { textContent: p.line }));
-  let timer;
-  const stop = () => { clearInterval(timer); timer = 0; $$('img', pic).forEach((x, i) => x.classList.toggle('on', !i)); };
-  card.onpointerenter = e => {
-    if (calm || e.pointerType !== 'mouse' || timer) return;
-    if (pic.children.length === 1) for (let i = 2; i <= p.n; i++) pic.append(el('img', { alt: '', src: src(p, i, 720) }));
-    const all = $$('img', pic); let i = 0;
-    timer = setInterval(() => {
-      const next = (i + 1) % all.length;
-      if (!all[next].complete) return;
-      all[i].classList.remove('on'); i = next; all[i].classList.add('on');
-    }, 650);
+const work = $('.work'), LOOK = new URLSearchParams(location.search).get('work') || '1';
+const shot = (k, i, sizes, more = {}) => el('img', { className: PROJECTS[k].id !== 'cartier' ? '' : i === 1 ? 'keep-r' : 'keep-l', alt: `${PROJECTS[k].alt}, image ${i}`, loading: 'lazy', decoding: 'async', sizes, srcset: `${src(PROJECTS[k], i, 720)} 720w, ${src(PROJECTS[k], i, 1500)} 1500w`, src: src(PROJECTS[k], i, 720), ...more });
+const openAt = (pic, k, i) => morph(pic, () => show(PROJECTS[k], pic, i - 1), () => strip.children[i - 1]);
+
+/* 1. Three frames, edge to edge. Scrolling changes the project: each frame is wiped by the next photo, one after the other. */
+function lookFrames() {
+  // which photo goes in which frame; a photo marked "a" or "b" is one picture running across two frames
+  const PICK = { cartier: small.matches ? [1, 4, 5] : [4, 5, 1], timaran: [2, 1, 3], theatrical: [1, 2, 3], nana: [2, 1, 4], rooted: [1, 2, 3], precision: small.matches ? [2, '1a', '1b'] : ['2a', '2b', 1], familiar: [1, 2, 3] };
+  const frames = [0, 1, 2].map(c => el('div', { className: 'frame' }, ...PROJECTS.map((p, k) => {
+    const pick = String(PICK[p.id][c]), n = parseInt(pick), half = pick.slice(1);
+    const pic = shot(k, n, small.matches ? '100vw' : half ? '67vw' : '34vw', { loading: k ? 'lazy' : 'eager' });
+    if (half) pic.classList.add('half-' + half);
+    return el('button', { type: 'button', className: 'leaf', ariaLabel: `Open ${p.title}`, onclick: () => openAt(pic, k, n) }, pic);
+  })));
+  const names = el('ul', { className: 'frames-names' }, ...PROJECTS.map(p => el('li', {}, el('h3', { textContent: p.title }), el('p', { textContent: p.line }))));
+  const open = el('button', { type: 'button', className: 'btn', textContent: 'See the project', onclick: () => $$('.leaf', frames[0])[now].click() });
+  const ticks = el('div', { className: 'ticks' }, ...PROJECTS.map((p, k) => el('button', { type: 'button', ariaLabel: p.title, onclick: () => scrollTo({ top: work.offsetTop + pace() * k, behavior: 'smooth' }) })));
+  work.replaceChildren(el('div', { className: 'frames-stage' }, el('h2', { className: 'sr', textContent: 'Selected work' }), el('div', { className: 'frames' }, ...frames), el('div', { className: 'frames-foot' }, el('div', { className: 'frames-roll' }, names), ticks, open)));
+  const pace = () => (work.offsetHeight - innerHeight) / (PROJECTS.length - 1);
+  const leaves = frames.map(f => $$('.leaf', f));
+  let now = -1;
+  return () => {
+    const at = clamp(-work.getBoundingClientRect().top / pace(), 0, PROJECTS.length - 1), base = Math.min(PROJECTS.length - 2, Math.floor(at)), f = at - base;
+    leaves.forEach((col, c) => {
+      const t = calm ? Math.round(f) : ramp(f, .16 + c * .13, .58 + c * .13), way = c === 1 ? -1 : 1;
+      col.forEach((leaf, k) => {
+        const next = k === base + 1, seen = k === base ? t < 1 : next && t > 0;
+        leaf.style.visibility = seen ? 'visible' : 'hidden'; leaf.style.zIndex = next ? 2 : 1;
+        if (!seen) return;
+        leaf.style.transform = next ? `translateY(${way * (1 - t) * 100}%)` : '';
+        leaf.firstChild.style.transform = next ? `translateY(${-way * (1 - t) * 62}%)` : `translateY(${-way * t * 24}%)`;
+      });
+    });
+    const roll = base + (calm ? Math.round(f) : ramp(f, .29, .71));
+    names.style.transform = `translateY(${-roll * 100 / PROJECTS.length}%)`;
+    const k = Math.round(roll);
+    if (k !== now) { now = k; $$('button', ticks).forEach((b, i) => b.setAttribute('aria-current', i === k)); $$('li', names).forEach((n, i) => { n.ariaHidden = i !== k; }); }
   };
-  card.onpointerleave = stop;
-  card.onclick = () => { stop(); morph(pic, () => show(p, card), () => strip.firstChild); };
-  $('.grid').append(card);
-});
+}
+
+/* 2. The wall: every photo, edge to edge, the columns sliding past each other. Pointing at one lights its whole project. */
+function lookWall() {
+  const photos = PROJECTS.flatMap((p, k) => Array.from({ length: p.n }, (_, i) => [k, i + 1]));
+  const mixed = photos.map((_, i) => photos[i * 7 % photos.length]); // 7 and 24 share no factor, so each photo appears once
+  const build = () => {
+    const n = small.matches ? 2 : 4, cols = Array.from({ length: n }, () => el('div', { className: 'wall-col' }));
+    mixed.forEach(([k, i], j) => {
+      const pic = shot(k, i, small.matches ? '50vw' : '25vw');
+      const tile = el('button', { type: 'button', className: 'tile', ariaLabel: `Open ${PROJECTS[k].title}`, onclick: () => openAt(pic, k, i), onpointerenter: e => e.pointerType === 'mouse' && light(k), onfocus: e => e.target.matches(':focus-visible') && light(k), onblur: () => light(-1) }, pic, el('span', { textContent: PROJECTS[k].title }));
+      tile.dataset.k = k; cols[j % n].append(tile);
+    });
+    grid.replaceChildren(...cols);
+  };
+  const grid = el('div', { className: 'wall', onpointerleave: () => light(-1) }), tag = el('p', { className: 'wall-tag', ariaHidden: 'true' });
+  const light = k => { grid.classList.toggle('is-lit', k >= 0); $$('.tile', grid).forEach(t => t.classList.toggle('on', +t.dataset.k === k)); if (k >= 0) tag.textContent = PROJECTS[k].title; tag.classList.toggle('on', k >= 0); };
+  work.replaceChildren(el('h2', { textContent: 'Selected work' }), grid, tag);
+  build(); small.addEventListener('change', build);
+  return () => {
+    if (calm) return;
+    const r = work.getBoundingClientRect(), p = clamp((innerHeight - r.top) / (r.height + innerHeight)) - .5;
+    $$('.wall-col', grid).forEach((c, i) => { c.style.transform = `translateY(${(i % 2 ? -1 : 1) * p * (small.matches ? 110 : 260)}px)`; });
+  };
+}
+
+/* 3. The index: seven names across the full width. The one you point at opens onto its photos. */
+function lookIndex() {
+  const rows = PROJECTS.map((p, k) => {
+    const pics = Array.from({ length: p.n }, (_, i) => { const pic = shot(k, i + 1, small.matches ? '62vw' : '24vw'); return el('button', { type: 'button', ariaLabel: `Open ${p.title}, image ${i + 1}`, onclick: () => openAt(pic, k, i + 1) }, pic); });
+    const row = el('li', { onpointerenter: e => e.pointerType === 'mouse' && open(k) },
+      el('button', { type: 'button', className: 'index-name', onclick: () => open(k), onfocus: () => open(k) }, el('span', { textContent: p.title }), el('small', { textContent: p.line })),
+      el('div', { className: 'index-more' }, el('div', { className: 'index-pics' }, ...pics)));
+    return row;
+  });
+  const open = k => rows.forEach((r, i) => r.classList.toggle('on', i === k));
+  work.replaceChildren(el('h2', { className: 'sr', textContent: 'Selected work' }), el('ul', { className: 'index' }, ...rows));
+  open(0);
+  return () => {};
+}
+
+work.dataset.look = LOOK;
+moveWork = ({ 2: lookWall, 3: lookIndex }[LOOK] || lookFrames)();
 
 /* Morph one picture into another with the View Transitions API; older browsers get a plain cut */
 let morphing = false;
@@ -231,7 +275,7 @@ function show(p, card, start = 0) {
   $('.view-line').textContent = p.line;
   $('.view-credits').replaceChildren(...p.credits.map(([r, n]) => el('div', {}, el('dt', { textContent: r }), el('dd', { textContent: n }))));
   const items = Array.from({ length: p.n }, (_, i) => el('img', { alt: `${p.alt}, image ${i + 1}`, src: src(p, i + 1, 1500) }));
-  if (spin) items.forEach((n, i) => { n.style.aspectRatio = spin.sizes[FIRST[PROJECTS.indexOf(p)] + i]; }); // keeps its width before it loads
+  items.forEach(n => { n.style.aspectRatio = p.r; }); // keeps its width before it loads
   if (p.film) items.push(el('video', { src: p.film + '.mp4', poster: p.film + '.webp', controls: true, playsInline: true, preload: 'none' }));
   strip.replaceChildren(...items);
   view.showModal();
@@ -266,10 +310,10 @@ view.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
   if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
 });
-const hide = () => (from === ghost ? closePhoto() : morph(strip.children[at], () => view.close(), () => $('.card-pic', from)));
+const hide = () => morph(strip.children[at], () => view.close(), () => from);
 $('.view-x', view).onclick = hide;
 view.addEventListener('cancel', e => { e.preventDefault(); hide(); });
-view.addEventListener('close', () => { strip.replaceChildren(); document.documentElement.style.overflow = ''; from?.focus?.({ preventScroll: true }); });
+view.addEventListener('close', () => { strip.replaceChildren(); document.documentElement.style.overflow = ''; from?.closest('button')?.focus({ preventScroll: true }); });
 
 /* Films */
 const player = $('.player'), film = $('.player video'), peek = $('.peek');
@@ -329,45 +373,9 @@ reel.addEventListener('ended', () => { if (showing < EPISODES.length - 1) roll(s
 $('.view-x', cinema).onclick = () => cinema.close();
 cinema.addEventListener('close', () => { reel.pause(); reel.removeAttribute('src'); reel.load(); document.documentElement.style.overflow = ''; pull(); });
 
-/* Opening a photo: the print flattens and faces you, an ordinary image takes its place, and that image grows into
-   the viewer. Closing runs it backwards, and lands on whichever photo you were looking at. */
-const ghost = $('.ghost');
-const dress = (i, box) => { ghost.src = PHOTOS[i].src; ['left', 'top', 'width', 'height'].forEach(k => { ghost.style[k] = box[k] + 'px'; }); ghost.hidden = false; };
-let opening = false;
-async function openPhoto(i) {
-  if (opening || morphing || view.open) return;
-  opening = true; stairs.classList.add('is-opening');
-  const { k, i: n } = PHOTOS[i], box = await spin.present(i);
-  dress(i, box); await ghost.decode().catch(() => {}); spin.hide(i);
-  await morph(ghost, () => { ghost.hidden = true; show(PROJECTS[k], ghost, n); }, () => strip.children[n]);
-  opening = false;
-}
-async function closePhoto() {
-  if (morphing) return;
-  const k = PROJECTS.findIndex(p => p.title === $('#view-title').textContent), i = FIRST[k] + Math.min(at, PROJECTS[k].n - 1);
-  goPhoto(i, 'instant'); spin.jump(i); dress(i, spin.place(i));
-  await Promise.all([ghost.decode().catch(() => {}), morph(strip.children[at], () => view.close(), () => ghost)]);
-  spin.release(); stairs.classList.remove('is-opening');
-  $$('.name')[k].focus({ preventScroll: true });
-  requestAnimationFrame(() => requestAnimationFrame(() => { ghost.hidden = true; }));
-}
-
-/* Build each 3D scene only where it can run well; otherwise the plain grid and player stay */
+/* Build the screens only where they can run well; otherwise the plain player stays */
 const three = !calm && !!document.createElement('canvas').getContext('webgl2');
 const swap = (plain, rich, id) => { plain.hidden = true; plain.removeAttribute('id'); rich.hidden = false; rich.id = id; if (location.hash === '#' + id) rich.scrollIntoView(); };
-async function buildStairs() {
-  try {
-    const { createSpiral } = await import('./spiral.js');
-    spin = await createSpiral({ canvas: $('canvas', stairs), photos: PHOTOS, small: small.matches, onOpen: openPhoto });
-  } catch (err) { console.warn('The staircase could not start, showing the plain grid.', err); spin = null; return; }
-  PROJECTS.forEach((p, k) => {
-    $('.names').append(el('li', {},
-      el('button', { className: 'name', type: 'button', textContent: p.title, onclick: () => (front === k ? openPhoto(FIRST[k]) : goPhoto(FIRST[k])) }),
-      el('div', { className: 'more' }, el('div', {}, el('p', { textContent: p.line }), el('button', { className: 'link', type: 'button', textContent: 'See the project', onclick: () => openPhoto(FIRST[k]) })))));
-    $('.ticks').append(el('button', { type: 'button', ariaLabel: p.title, onclick: () => goPhoto(FIRST[k]) }));
-  });
-  swap($('.work'), stairs, 'work'); ask();
-}
 const push = (n, then) => { room.classList.add('is-diving'); set3d.dive(n, then); };
 const pull = () => { room.classList.remove('is-diving'); set3d?.back(); };
 const openFilm = i => push(i, () => roll(i));
@@ -381,7 +389,7 @@ async function buildScreens() {
   ui.append(el('div', { className: 'stop stop-door' }, el('h2', { textContent: 'Films' })), el('div', { className: 'stop stop-films' }, $('h2', text).cloneNode(true), $('p', text).cloneNode(true), list));
   swap($('.films'), room, 'films'); ask();
 }
-if (three) buildStairs().then(buildScreens);
+if (three) buildScreens();
 
 /* Brief: there is no inbox yet, so it goes to the clipboard, ready to paste on Instagram */
 const brief = $('.brief'), what = $('#b-what');

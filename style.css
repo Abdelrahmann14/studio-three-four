@@ -16,8 +16,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 :focus-visible{outline:2px solid currentColor;outline-offset:4px}
 h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}
 h2{font:300 clamp(40px,6vw,92px)/1.02 var(--serif);letter-spacing:-.035em;text-wrap:balance}
-#work{scroll-margin-top:96px}
-#work.stairs{scroll-margin-top:0}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5}
 .skip{position:fixed;left:16px;top:-60px;z-index:50;background:var(--cream);color:var(--bean);padding:10px 16px}
 .skip:focus{top:16px}
@@ -66,42 +64,61 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5}
 .word{display:inline-block;white-space:nowrap}
 .say-small{grid-column:7/12;display:grid;gap:18px;font-size:20px}
 
-/* Work */
-.work{padding:0 var(--pad) clamp(110px,18vh,200px)}
-.work h2{margin-bottom:48px}
-.grid{display:grid;grid-template-columns:repeat(12,1fr);column-gap:24px;row-gap:clamp(64px,11vh,120px);align-items:start}
-.card{display:block;text-align:left;width:100%}
-.card-pic{position:relative;aspect-ratio:3/4;overflow:hidden;background:#ddd}
-.card-pic img{position:absolute;inset:0;height:100%;object-fit:cover;visibility:hidden}
-.card-pic img.on{visibility:visible}
-.card h3{font:300 clamp(26px,2.6vw,38px)/1.1 var(--serif);letter-spacing:-.025em;margin-top:16px}
-.card p{margin-top:4px;font-size:16px;color:#4b4a48}
-.card h3 span{background:linear-gradient(var(--red),var(--red)) 0 100%/0 1px no-repeat;transition:background-size .5s var(--ease)}
-.card:hover h3 span,.card:focus-visible h3 span{background-size:100% 1px}
-.c1{grid-column:1/7}.c2{grid-column:9/13;margin-top:26vh}
-.c3{grid-column:2/6}.c4{grid-column:7/13;margin-top:-8vh}
-.c5{grid-column:1/6}.c6{grid-column:7/10;margin-top:18vh}.c7{grid-column:10/13}
+/* Work, look 1: three frames */
+.work[data-look="1"]{height:720vh}
+.frames-stage{position:sticky;top:0;height:100vh;padding-top:68px;display:flex;flex-direction:column}
+.frames{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr)}
+.frame{position:relative;overflow:hidden;background:#e9e8e4}
+.leaf{position:absolute;inset:0;overflow:hidden;will-change:transform}
+.leaf img{position:absolute;inset:0;height:100%;object-fit:cover;object-position:50% 22%;will-change:transform}
+.leaf .half-a,.leaf .half-b{width:200%;max-width:none;object-position:50% 34%}
+.leaf .half-b{left:-100%}
+.leaf:focus-visible{outline-offset:-6px;outline-color:var(--cream)}
+.frames-foot{height:max(17vh,118px);padding:0 var(--pad);display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:clamp(24px,4vw,64px)}
+.frames-roll{height:100%;overflow:hidden}
+.frames-names{list-style:none;height:700%;will-change:transform}
+.frames-names li{height:calc(100%/7);display:flex;flex-direction:column;justify-content:center;gap:4px}
+.frames-names h3{font:300 min(4.6vw,8.6vh)/1 var(--serif);letter-spacing:-.04em;white-space:nowrap}
+.frames-names p{color:#4b4a48}
+.frames-foot .btn{background:var(--ink);color:var(--paper);white-space:nowrap}
+.frames-foot .btn:hover{background:var(--red);color:#fff}
+.ticks{display:flex;gap:9px}
+.ticks button{width:21px;height:28px;border:1px solid #0d0d0d70;transition:background .3s}
+.ticks button:hover,.ticks [aria-current=true]{background:var(--ink)}
 
-/* The staircase of photos */
-.stairs{position:relative;height:640vh;background:var(--paper)}
-.stairs-stage{position:sticky;top:0;height:100vh;overflow:hidden}
-.stairs canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.stairs canvas.can-open{cursor:pointer}
-.stairs-stage::before,.stairs-stage::after{content:"";position:absolute;z-index:1;inset:0 0 auto;height:17vh;background:linear-gradient(var(--paper) 28%,#f5f7f400);pointer-events:none}
-.stairs-stage::after{inset:auto 0 0;height:9vh;background:linear-gradient(#f5f7f400,var(--paper))}
-.ghost{position:absolute;z-index:2;object-fit:cover;pointer-events:none}
-.stairs-text{position:absolute;z-index:2;inset:0 auto 0 0;width:54vw;padding-left:var(--pad);display:flex;align-items:center;pointer-events:none;background:linear-gradient(90deg,var(--paper) 66%,#f5f7f400);transition:opacity .25s}
-.names{list-style:none;margin:0;padding:0}
-.name{font:300 min(3.55vw,7.4vh)/1.14 var(--serif);letter-spacing:-.035em;color:#8b8987;text-align:left;white-space:nowrap;pointer-events:auto;transition:color .35s}
-.name:hover{color:var(--ink)}
-.names .on .name{color:var(--ink)}
-.more{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .55s var(--ease),visibility 0s .3s}
-.more>div{overflow:hidden;display:flex;align-items:baseline;gap:24px}
-.more p{padding:8px 0 20px;color:#4b4a48}
-.names .on .more{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .55s var(--ease)}
-.more .link{pointer-events:auto;background-size:100% 1px;padding:0 0 3px}
-.more .link:hover{color:var(--red)}
-.ticks{display:none}
+/* Work, look 2: the wall */
+.work[data-look="2"]{overflow:clip;padding-bottom:150px}
+.work[data-look="2"]>h2{padding:0 var(--pad) 170px}
+.wall{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;align-items:start}
+.wall-col{display:grid;gap:6px;will-change:transform}
+.tile{position:relative;display:block;aspect-ratio:3/4;overflow:hidden;background:#e4e2dd}
+.tile img{height:100%;object-fit:cover;object-position:50% 22%;transition:opacity .35s,transform 1.1s var(--ease)}
+.tile span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.is-lit .tile img{opacity:.16}
+.is-lit .tile.on img{opacity:1}
+.tile:hover img{transform:scale(1.045)}
+.wall-tag{position:fixed;z-index:6;left:var(--pad);bottom:30px;background:var(--ink);color:var(--paper);font:300 clamp(40px,5.4vw,84px)/1 var(--serif);letter-spacing:-.04em;padding:.14em .3em .24em;pointer-events:none;visibility:hidden}
+.wall-tag.on{visibility:visible}
+
+/* Work, look 3: the index */
+.work[data-look="3"]{padding:0 0 clamp(90px,14vh,150px)}
+.index{list-style:none;border-bottom:1px solid #0d0d0d30}
+.index li{border-top:1px solid #0d0d0d30}
+.index-name{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:24px;padding:.5vh var(--pad) 1.1vh;text-align:left}
+.index-name span{font:300 min(7.1vw,12.4vh)/1.08 var(--serif);letter-spacing:-.045em;transition:padding .6s var(--ease)}
+.index-name small{font-size:17px;color:#4b4a48;white-space:nowrap}
+.index-more{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .7s var(--ease),visibility 0s .4s}
+.index-pics{overflow:hidden;display:flex;gap:6px;min-height:0}
+.index-pics button{flex:1 1 0;min-width:0;height:min(58vh,560px);overflow:hidden}
+.index-pics img{height:100%;object-fit:cover;object-position:50% 22%;transition:transform 1.1s var(--ease)}
+.index-pics button:hover img{transform:scale(1.045)}
+.index .on .index-more{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .7s var(--ease)}
+
+/* Cartier photos carry the magazine's name in a corner; crop from the other side so it stays whole */
+.work img.keep-l{object-position:0 0}
+.work img.keep-r{object-position:100% 0}
+.work .index img.keep-r{object-position:80% 0}
+#work:not([data-look="1"]){scroll-margin-top:76px}
 
 /* The screening room */
 .room{position:relative;height:300vh;background:var(--paper)}
@@ -242,17 +259,6 @@ footer a{text-underline-offset:4px}
   .lights-text{top:74px;font-size:21px;width:auto;max-width:15em}
   .acts{gap:18px;font-size:15px}.acts .btn{padding:12px 16px}
   .lights .acts{top:146px;right:auto;left:var(--pad)}
-  .stairs{height:560vh}
-  .stairs-stage{height:100svh}
-  .stairs-text{inset:auto 0 62px;width:auto;height:17svh;display:block;padding:0 var(--pad);background:none}
-  .stairs-stage::after{height:36svh;background:linear-gradient(#f5f7f400,var(--paper) 46%)}
-  .names li{position:absolute;inset:auto var(--pad) 0;visibility:hidden;opacity:0;transition:opacity .3s}
-  .names .on{visibility:visible;opacity:1}
-  .name{font-size:39px;line-height:1.02;white-space:normal;text-wrap:balance}
-  .more,.names .on .more{display:block;transition:none}.more>div{justify-content:space-between}.more p{padding:6px 0 4px;font-size:16px}.more .link{white-space:nowrap;font-size:16px}
-  .ticks{position:absolute;z-index:2;inset:auto 0 20px;display:flex;justify-content:center;gap:9px}
-  .ticks button{width:21px;height:28px;border:1px solid #0d0d0d70}
-  .ticks [aria-current=true]{background:var(--ink)}
   .room{height:280vh}
   .room-ui::before{content:"";position:absolute;inset:46% 0 0;background:linear-gradient(transparent,#0c0203d9 42%,#0c0203);opacity:calc(var(--o,0)*4 - 3)}
   .room-stage{--fh:min(62svh,100vw);height:100svh;clip-path:inset(calc((100svh - var(--fh))/2*(1 - var(--o,0))) calc((100vw - var(--fw))/2*(1 - var(--o,0))))}
@@ -264,10 +270,23 @@ footer a{text-underline-offset:4px}
   .cinema video{grid-column:1;width:100%;height:100%;min-height:0;aspect-ratio:auto;object-fit:contain}
   .cinema-text{grid-row:2;padding:14px var(--pad) 22px}.cinema h2{font-size:28px}.cap{margin-top:8px}
   .say{row-gap:36px}.say-big,.say-small{grid-column:1/-1}.say-small{font-size:18px}
-  .grid{column-gap:14px;row-gap:52px}
-  .card{margin-top:0}
-  .c1,.c4{grid-column:1/-1}.c2{grid-column:4/-1}.c3{grid-column:1/10}.c5{grid-column:3/-1}.c6{grid-column:1/7}.c7{grid-column:7/-1}
-  .c6,.c7{margin-top:0}
+  .work[data-look="1"]{height:640vh}
+  .frames-stage{height:100svh;padding-top:62px}
+  .frames{grid-template-columns:1fr 1fr;grid-template-rows:58fr 42fr}
+  .frame:first-child{grid-column:1/-1}
+  .frames-foot{height:auto;display:block;padding:0 var(--pad) 18px;position:relative}
+  .frames-roll{height:104px}
+  .frames-names h3{font-size:clamp(28px,8.4vw,36px)}.frames-names p{font-size:16px}
+  .frames-foot .btn{padding:12px 18px;font-size:16px}
+  .ticks{position:absolute;right:var(--pad);bottom:28px;gap:6px}.ticks button{width:15px;height:20px}
+  .work[data-look="2"]>h2{padding-bottom:90px}
+  .wall{grid-template-columns:1fr 1fr;gap:4px}.wall-col{gap:4px}
+  .wall-tag{display:none}
+  .index-name{display:block;padding:12px var(--pad) 10px}
+  .index-name span{display:block;font-size:40px}
+  .index-more,.index .on .index-more{display:block;visibility:visible;transition:none}
+  .index-pics{overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:0 var(--pad) 26px;scroll-padding:var(--pad)}
+  .index-pics button{flex:0 0 62vw;height:auto;aspect-ratio:3/4;scroll-snap-align:start}
   .films{display:flex;flex-direction:column;align-items:stretch;gap:0}
   .films-text{display:contents}
   .films-text>p{margin:20px 0 30px}
