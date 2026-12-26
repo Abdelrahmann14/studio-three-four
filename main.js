@@ -244,6 +244,7 @@ function lookIndex() {
 
 work.dataset.look = LOOK;
 moveWork = ({ 2: lookWall, 3: lookIndex }[LOOK] || lookFrames)();
+moveWork(); // set the first project up now, not on the first scroll
 
 /* Morph one picture into another with the View Transitions API; older browsers get a plain cut */
 let morphing = false;
