@@ -81,14 +81,14 @@ const toned = $$('[data-tone]').filter(n => n !== bar);
 let queued = false;
 function onScroll() {
   queued = false;
-  keyLight(); readLine(); walk();
+  keyLight(); readLine(); turn(); walk();
   bar.classList.toggle('is-past', scrollY > innerHeight * .5);
   growBean();
   const under = toned.findLast(n => { const r = n.getBoundingClientRect(); return r.top <= 34 && r.bottom > 34; });
   if (under) {
     const early = (under === invent && !invent.classList.contains('is-full')) || (under === room && !room.classList.contains('is-open'));
     bar.dataset.tone = early ? 'light' : under.dataset.tone;
-    bar.style.background = under === lights || under === room ? 'none' : getComputedStyle(under).backgroundColor;
+    bar.style.background = under === lights || under === room || under === stairs ? 'none' : getComputedStyle(under).backgroundColor;
   }
   rollCredits();
 }
@@ -138,23 +138,38 @@ names.forEach(n => {
   n.onpointerleave = () => { held = null; };
 });
 
-/* The set: scrolling walks from stop to stop. 0 is the doorway, then one stop per project, then the screens.
-   While it is closed it shows through a 3:4 frame, the studio's own proportions. */
-const room = $('.room'), ui = $('.room-ui'), STOPS = PROJECTS.length + 1;
-let set3d = null, stopNow = -1;
-const stride = () => (room.offsetHeight - innerHeight) / STOPS;
-const goTo = i => scrollTo({ top: room.offsetTop + stride() * i, behavior: 'smooth' });
+/* The staircase: scrolling turns it one photo at a time, and the name of the project in front lights up */
+const PHOTOS = PROJECTS.flatMap((p, k) => Array.from({ length: p.n }, (_, i) => ({ k, i, src: `img/${p.id}-${i + 1}-720.webp`, full: `img/${p.id}-${i + 1}-1500.webp` })));
+const FIRST = PROJECTS.map((_, k) => PHOTOS.findIndex(f => f.k === k));
+const stairs = $('.stairs');
+let spin = null, front = -1;
+const perPhoto = () => (stairs.offsetHeight - innerHeight) / (PHOTOS.length - 1);
+const goPhoto = (i, behavior = 'smooth') => scrollTo({ top: stairs.offsetTop + perPhoto() * i, behavior });
+function turn() {
+  if (!spin) return;
+  const at = -stairs.getBoundingClientRect().top / perPhoto();
+  if (at < -12 || at > PHOTOS.length + 12) return;
+  spin.turn(at);
+  const k = PHOTOS[clamp(Math.round(at), 0, PHOTOS.length - 1)].k;
+  if (k === front) return;
+  front = k;
+  $$('.names li').forEach((n, i) => n.classList.toggle('on', i === k));
+  $$('.ticks button').forEach((n, i) => n.setAttribute('aria-current', i === k));
+}
+
+/* The screening room: it shows through a 3:4 frame, the studio's own proportions, until you walk in */
+const room = $('.room'), ui = $('.room-ui');
+let set3d = null, inside = null;
 function walk() {
   if (!set3d) return;
-  const r = room.getBoundingClientRect(), at = clamp(-r.top / stride(), 0, STOPS);
-  room.style.setProperty('--o', ramp(at, 0, .5).toFixed(4));
-  room.classList.toggle('is-open', at > .44);
-  set3d.walk(at);
-  const near = Math.round(at), s = near && Math.abs(at - near) > .4 ? -2 : near; // no label while walking between two stops
-  if (s === stopNow) return;
-  stopNow = s;
-  $$('.stop', ui).forEach((n, i) => n.classList.toggle('on', i === s));
-  $$('.room-nav button').forEach((b, i) => b.setAttribute('aria-current', i + 1 === s));
+  const at = clamp(-room.getBoundingClientRect().top / (room.offsetHeight - innerHeight));
+  room.style.setProperty('--o', ramp(at, 0, .42).toFixed(4));
+  room.classList.toggle('is-open', at > .37);
+  set3d.walk(ramp(at, .1, .95));
+  const now = at < .3 ? 0 : at > .72 ? 1 : -1;
+  if (now === inside) return;
+  inside = now;
+  $$('.stop', ui).forEach((n, i) => n.classList.toggle('on', i === now));
 }
 
 const ask = () => { if (!queued) { queued = true; requestAnimationFrame(onScroll); } };
@@ -201,6 +216,7 @@ async function morph(before, change, after) {
     if (target?.decode) await Promise.race([target.decode().catch(() => {}), new Promise(r => setTimeout(r, 700))]);
     if (target) target.style.viewTransitionName = 'shot';
   });
+  t.ready.catch(() => {}); // a resized window cancels the animation, not the change
   await t.finished.catch(() => {});
   if (target) target.style.viewTransitionName = '';
   morphing = false;
@@ -209,17 +225,18 @@ async function morph(before, change, after) {
 /* Project viewer */
 const view = $('.view'), strip = $('.strip'), count = $('.view-count');
 let at = 0, from;
-function show(p, card) {
-  from = card; at = 0;
+function show(p, card, start = 0) {
+  from = card; at = start;
   $('#view-title').textContent = p.title;
   $('.view-line').textContent = p.line;
   $('.view-credits').replaceChildren(...p.credits.map(([r, n]) => el('div', {}, el('dt', { textContent: r }), el('dd', { textContent: n }))));
   const items = Array.from({ length: p.n }, (_, i) => el('img', { alt: `${p.alt}, image ${i + 1}`, src: src(p, i + 1, 1500) }));
+  if (spin) items.forEach((n, i) => { n.style.aspectRatio = spin.sizes[FIRST[PROJECTS.indexOf(p)] + i]; }); // keeps its width before it loads
   if (p.film) items.push(el('video', { src: p.film + '.mp4', poster: p.film + '.webp', controls: true, playsInline: true, preload: 'none' }));
   strip.replaceChildren(...items);
   view.showModal();
   document.documentElement.style.overflow = 'hidden';
-  strip.scrollLeft = 0; mark();
+  strip.scrollTo({ left: start ? strip.children[start].offsetLeft - strip.offsetLeft : 0, behavior: 'instant' }); mark();
 }
 const mark = () => {
   count.textContent = `${at + 1} of ${strip.children.length}`;
@@ -249,10 +266,10 @@ view.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
   if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
 });
-const hide = () => morph(strip.children[at], () => view.close(), () => from && $('.card-pic', from));
+const hide = () => (from === ghost ? closePhoto() : morph(strip.children[at], () => view.close(), () => $('.card-pic', from)));
 $('.view-x', view).onclick = hide;
 view.addEventListener('cancel', e => { e.preventDefault(); hide(); });
-view.addEventListener('close', () => { strip.replaceChildren(); document.documentElement.style.overflow = ''; from?.focus({ preventScroll: true }); });
+view.addEventListener('close', () => { strip.replaceChildren(); document.documentElement.style.overflow = ''; from?.focus?.({ preventScroll: true }); });
 
 /* Films */
 const player = $('.player'), film = $('.player video'), peek = $('.peek');
@@ -312,38 +329,59 @@ reel.addEventListener('ended', () => { if (showing < EPISODES.length - 1) roll(s
 $('.view-x', cinema).onclick = () => cinema.close();
 cinema.addEventListener('close', () => { reel.pause(); reel.removeAttribute('src'); reel.load(); document.documentElement.style.overflow = ''; pull(); });
 
-/* Build the set only where it can run well; otherwise the plain grid and player stay */
-function buildUi() {
-  const stop = (cls, ...kids) => el('div', { className: `stop ${cls}` }, ...kids);
-  ui.append(stop('stop-door', el('h2', { textContent: 'Selected work' })));
-  PROJECTS.forEach((p, i) => ui.append(stop(i % 2 ? 'stop-l' : 'stop-r',
-    el('h3', { textContent: p.title }), el('p', { textContent: p.line }),
-    el('button', { className: 'btn', type: 'button', textContent: 'See the project', onclick: () => openProject(i) }))));
-  const text = $('.films-text'), list = el('ul', { className: 'eps' });
-  EPISODES.forEach((e, i) => list.append(el('li', {}, el('button', { type: 'button', onclick: () => openFilm(i), onpointerenter: () => set3d.point(i), onpointerleave: () => set3d.point(-1), onfocus: () => set3d.point(i), onblur: () => set3d.point(-1) }, e.t, el('small', { textContent: e.d })))));
-  ui.append(stop('stop-films', $('h2', text).cloneNode(true), $('p', text).cloneNode(true), list));
-  [...PROJECTS.map(p => p.title), 'Films'].forEach((t, i) => $('.room-nav').append(el('button', { type: 'button', onclick: () => goTo(i + 1) }, el('span', { textContent: t }))));
+/* Opening a photo: the print flattens and faces you, an ordinary image takes its place, and that image grows into
+   the viewer. Closing runs it backwards, and lands on whichever photo you were looking at. */
+const ghost = $('.ghost');
+const dress = (i, box) => { ghost.src = PHOTOS[i].src; ['left', 'top', 'width', 'height'].forEach(k => { ghost.style[k] = box[k] + 'px'; }); ghost.hidden = false; };
+let opening = false;
+async function openPhoto(i) {
+  if (opening || morphing || view.open) return;
+  opening = true; stairs.classList.add('is-opening');
+  const { k, i: n } = PHOTOS[i], box = await spin.present(i);
+  dress(i, box); await ghost.decode().catch(() => {}); spin.hide(i);
+  await morph(ghost, () => { ghost.hidden = true; show(PROJECTS[k], ghost, n); }, () => strip.children[n]);
+  opening = false;
+}
+async function closePhoto() {
+  if (morphing) return;
+  const k = PROJECTS.findIndex(p => p.title === $('#view-title').textContent), i = FIRST[k] + Math.min(at, PROJECTS[k].n - 1);
+  goPhoto(i, 'instant'); spin.jump(i); dress(i, spin.place(i));
+  await Promise.all([ghost.decode().catch(() => {}), morph(strip.children[at], () => view.close(), () => ghost)]);
+  spin.release(); stairs.classList.remove('is-opening');
+  $$('.name')[k].focus({ preventScroll: true });
+  requestAnimationFrame(() => requestAnimationFrame(() => { ghost.hidden = true; }));
+}
+
+/* Build each 3D scene only where it can run well; otherwise the plain grid and player stay */
+const three = !calm && !!document.createElement('canvas').getContext('webgl2');
+const swap = (plain, rich, id) => { plain.hidden = true; plain.removeAttribute('id'); rich.hidden = false; rich.id = id; if (location.hash === '#' + id) rich.scrollIntoView(); };
+async function buildStairs() {
+  try {
+    const { createSpiral } = await import('./spiral.js');
+    spin = await createSpiral({ canvas: $('canvas', stairs), photos: PHOTOS, small: small.matches, onOpen: openPhoto });
+  } catch (err) { console.warn('The staircase could not start, showing the plain grid.', err); spin = null; return; }
+  PROJECTS.forEach((p, k) => {
+    $('.names').append(el('li', {},
+      el('button', { className: 'name', type: 'button', textContent: p.title, onclick: () => (front === k ? openPhoto(FIRST[k]) : goPhoto(FIRST[k])) }),
+      el('div', { className: 'more' }, el('div', {}, el('p', { textContent: p.line }), el('button', { className: 'link', type: 'button', textContent: 'See the project', onclick: () => openPhoto(FIRST[k]) })))));
+    $('.ticks').append(el('button', { type: 'button', ariaLabel: p.title, onclick: () => goPhoto(FIRST[k]) }));
+  });
+  swap($('.work'), stairs, 'work'); ask();
 }
 const push = (n, then) => { room.classList.add('is-diving'); set3d.dive(n, then); };
 const pull = () => { room.classList.remove('is-diving'); set3d?.back(); };
-const openProject = i => push(i, () => { view.classList.add('is-cut'); show(PROJECTS[i], null); });
-const openFilm = i => push(PROJECTS.length + i, () => roll(i));
-view.addEventListener('close', pull);
-async function build() {
-  if (calm || !document.createElement('canvas').getContext('webgl2')) return;
+const openFilm = i => push(i, () => roll(i));
+async function buildScreens() {
   try {
-    const { createSet } = await import('./room.js');
-    set3d = await createSet({ canvas: $('.room canvas'), projects: PROJECTS, episodes: EPISODES, small: small.matches, onProject: openProject, onFilm: openFilm });
-  } catch (err) { console.warn('The 3D set could not start, showing the plain version.', err); set3d = null; return; }
-  buildUi();
-  const work = $('.work'), films = $('.films');
-  work.hidden = films.hidden = true; work.removeAttribute('id'); films.removeAttribute('id');
-  room.hidden = false; room.id = 'work';
-  room.append(el('span', { id: 'films', className: 'films-mark' }));
-  if (location.hash === '#work' || location.hash === '#films') $(location.hash).scrollIntoView();
-  ask();
+    const { createScreens } = await import('./screens.js');
+    set3d = await createScreens({ canvas: $('canvas', room), small: small.matches, onFilm: openFilm });
+  } catch (err) { console.warn('The screens could not start, showing the plain player.', err); set3d = null; return; }
+  const text = $('.films-text'), list = el('ul', { className: 'eps' });
+  EPISODES.forEach((e, i) => list.append(el('li', {}, el('button', { type: 'button', onclick: () => openFilm(i), onpointerenter: () => set3d.point(i), onpointerleave: () => set3d.point(-1), onfocus: () => set3d.point(i), onblur: () => set3d.point(-1) }, e.t, el('small', { textContent: e.d })))));
+  ui.append(el('div', { className: 'stop stop-door' }, el('h2', { textContent: 'Films' })), el('div', { className: 'stop stop-films' }, $('h2', text).cloneNode(true), $('p', text).cloneNode(true), list));
+  swap($('.films'), room, 'films'); ask();
 }
-build();
+if (three) buildStairs().then(buildScreens);
 
 /* Brief: there is no inbox yet, so it goes to the clipboard, ready to paste on Instagram */
 const brief = $('.brief'), what = $('#b-what');

@@ -57,13 +57,17 @@
   </div>
 </section>
 
-<!-- The set: a walk past every project to a stack of screens (room.js). The two sections after it
-     are the plain version, for browsers without WebGL and people who ask for less motion. -->
-<section class="room" data-tone="dark" hidden>
-  <div class="room-stage">
+<!-- Work: a spiral staircase of every photo (spiral.js), with the project names beside it. The grid after it
+     is the plain version, for browsers without WebGL and people who ask for less motion. -->
+<section class="stairs" data-tone="light" hidden>
+  <div class="stairs-stage">
     <canvas aria-hidden="true"></canvas>
-    <div class="room-ui"></div>
-    <nav class="room-nav" aria-label="Projects"></nav>
+    <img class="ghost" alt="" hidden>
+    <div class="stairs-text">
+      <h2 class="sr">Selected work</h2>
+      <ul class="names"></ul>
+    </div>
+    <div class="ticks"></div>
   </div>
 </section>
 
@@ -73,7 +77,14 @@
   <div class="grid"></div>
 </section>
 
-<!-- Films -->
+<!-- Films: five televisions (screens.js), with the plain player after it for the same reason -->
+<section class="room" data-tone="dark" hidden>
+  <div class="room-stage">
+    <canvas aria-hidden="true"></canvas>
+    <div class="room-ui"></div>
+  </div>
+</section>
+
 <section class="films" id="films" data-tone="dark">
   <div class="films-text">
     <h2>Summer, 1961. <i>One hotel. One unexplained crime.</i></h2>
